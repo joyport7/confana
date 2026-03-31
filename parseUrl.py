@@ -32,7 +32,7 @@ class parseUrl:
         elif re.search('NeurIPS',self.conf):
             self.setNeurIPSop()
         
-        self.sltime = 5
+        self.sltime = 10
 
     def egcap(self):
         capabilities = {
@@ -60,7 +60,7 @@ class parseUrl:
             '2018': {'oralheld': True, 'slheld': False, 'posterheld': True, 'oralpt': 'accepted-oral-papers', 'posterpt': 'accepted-poster-papers', 'slpt': ''},
             '2019': {'oralheld': True, 'slheld': False, 'posterheld': True, 'oralpt': 'oral-presentations', 'posterpt': 'poster-presentations', 'slpt': ''},
             '2020': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'oral-presentations', 'posterpt': 'poster-presentations', 'slpt': 'spotlight-presentations'},
-            '2021': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'oral-presentations', 'posterpt': 'poster-presentations', 'slpt': 'potlight-presentations'},
+            '2021': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'oral-presentations', 'posterpt': 'poster-presentations', 'slpt': 'spotlight-presentations'},
             '2022': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'oral-submissions', 'posterpt': 'poster-submissions', 'slpt': 'spotlight-submissions'},
             '2023': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'notable-top-5-', 'posterpt': 'poster', 'slpt': 'notable-top-25-'},
             '2024': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'},
@@ -169,7 +169,7 @@ class parseUrl:
             oralpt, slpt, posterpt = (self.oralpt, self.slpt, self.posterpt)
 
             yr = re.search(r'\d{4}',self.url)
-            if int(yr[0]) >= 2023:
+            if int(yr[0]) >= 2024:
                 url_oral, url_sl, url_poster = tuple(self.url + '#tab-' + s for s in (oralpt, slpt, posterpt))
             else:
                 url_oral, url_sl, url_poster = tuple(self.url + '#' + s for s in (oralpt, slpt, posterpt))
