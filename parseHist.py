@@ -41,7 +41,7 @@ class parseHist:
         #print([detail[ii] for ii in show_indices])
         fig = plt.figure()
         for ii in show_indices:
-            plt.plot(x, detail[ii][2],label = detail[ii][0:2])
+            plt.plot(x, detail[ii][2], label=f"{detail[ii][0]} ({detail[ii][1]})")
         plt.grid()
         plt.legend(loc = (1.1, 0), ncol = 3)
         fig.savefig("test.png")
