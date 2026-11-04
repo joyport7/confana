@@ -3,6 +3,7 @@
 import os
 import requests
 import time
+from getpass import getpass
 from bs4 import BeautifulSoup
 from selenium import webdriver
 from selenium.webdriver.common.by import By
@@ -12,6 +13,7 @@ from selenium.webdriver.edge.service import Service
 import re
 from functools import lru_cache
 import csv
+from urllib.parse import parse_qs, unquote, urlparse
 
 class parseUrl:
     def __init__(self, *args):
@@ -31,8 +33,10 @@ class parseUrl:
             self.setCoRLop()
         elif re.search('NeurIPS',self.conf):
             self.setNeurIPSop()
+        elif re.search('ICML',self.conf):
+            self.setICMLop()
         
-        self.sltime = 10
+        self.sltime = 30
 
     def egcap(self):
         capabilities = {
@@ -82,13 +86,23 @@ class parseUrl:
         if yr in options:
             self.__dict__.update(options[yr])
 
+    def setICMLop(self):
+        options = {
+            '2023': {'oralheld': True, 'slheld': False, 'posterheld': True, 'oralpt': 'accept-oral-poster', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight-poster'},
+            '2024': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight-poster'},
+            '2025': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight-poster'},
+            '2026': {'oralheld': False, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'}
+        }
+        yr = re.search(r'\d{4}',self.conf).group()
+        if yr in options:
+            self.__dict__.update(options[yr])
     def selenium_sub(self,url,pt):
         
         print(url)
         try:
             bs = []
             option = Options()
-            option.add_argument("--headless") # headless mode
+            #option.add_argument("--headless") # headless mode
             service = Service('./msedgedriver')
             driver = webdriver.Edge(service = service, options = option)
             driver.get(url)
@@ -160,16 +174,16 @@ class parseUrl:
         fname = self.cachedir + r"/" + re.sub(r"[\:\/\.]",r"_",self.url) + ".txt"
 
         option = Options()
-        option.add_argument("--headless") # headless mode
+        #option.add_argument("--headless") # headless mode
         service = Service('./msedgedriver')
         driver = webdriver.Edge(service=service, options=option) # locate appropriate webdriver in the executable-file directory
 
-        if re.search("ICLR|CoRL|NeurIPS",self.conf):
+        if re.search("ICLR|CoRL|NeurIPS|ICML",self.conf):
             oralheld, slheld, posterheld = (self.oralheld, self.slheld, self.posterheld)
             oralpt, slpt, posterpt = (self.oralpt, self.slpt, self.posterpt)
 
             yr = re.search(r'\d{4}',self.url)
-            if int(yr[0]) >= 2024:
+            if int(yr[0]) >= 2023:
                 url_oral, url_sl, url_poster = tuple(self.url + '#tab-' + s for s in (oralpt, slpt, posterpt))
             else:
                 url_oral, url_sl, url_poster = tuple(self.url + '#' + s for s in (oralpt, slpt, posterpt))
@@ -405,59 +419,507 @@ class parseUrl:
         normal = True
         return normal, author, title
 
-    def parseOpenReview(self,url):
-        normal = False
+    def parseOpenReview(self, url):
+        """Parse public OpenReview submissions via API v2.
+
+        Return:
+            (normal, authors_per_paper, titles, numoral, numspotlight, numposter)
+
+        Detailed rows are kept in self.openreview_rows.
+        """
+        normal = -1
         title_list, author_list = [], []
+        numoral = numsl = numposter = 0
+        self.openreview_rows = []
+        self.openreview_excluded_count = 0
 
-        self.url = url
-        bs, bs_orals, bs_posters, bs_sls = self.selenium()
-        
+        try:
+            query = parse_qs(urlparse(url).query)
+            venue_id = unquote(query.get('id', [''])[0]).strip().rstrip('/')
+            if not venue_id:
+                raise ValueError(
+                    'OpenReview group URL must include ?id=<venue ID>'
+                )
 
-        numoral = 0
-        if self.oralheld:
-            for ii in range(0,len(bs_orals)):
-                oralblock = bs_orals[ii].find("div",{"id":self.oralpt})
-                tts = oralblock.find_all("h4")
-                aus = oralblock.find_all("div",{"class":"note-authors"})
+            invitation = venue_id + '/-/Submission'
+            year_match = re.search(r'\d{4}', venue_id)
+            conference_name = re.sub(r'\d{4}$', '', self.conf).strip().lower()
+            submitted_label = (
+                'submitted to ' + conference_name + ' ' +
+                (year_match.group() if year_match else '')
+            )
 
-                numoral += len(tts)
-                for jj in range(0,len(tts)):
-                    title_list.append(tts[jj].get_text().strip())
-                    author_list.append(aus[jj].get_text().strip().split(', '))
-                
-        numsl = 0
-        if self.slheld:
-            for ii in range(0,len(bs_sls)):
-                slblock = bs_sls[ii].find("div",{"id":self.slpt})
-                tts = slblock.find_all("h4")
-                aus = slblock.find_all("div",{"class":"note-authors"})
+            try:
+                import openreview
+            except ImportError as exc:
+                raise RuntimeError(
+                    'openreview-py is required; '
+                    'install it with: pip install openreview-py'
+                ) from exc
 
-                numsl += len(tts)
-                for jj in range(0,len(tts)):
-                    title_list.append(tts[jj].get_text().strip())
-                    author_list.append(aus[jj].get_text().strip().split(', '))
-        
-        numposter = 0
-        if self.posterheld:
-            for ii in range(0,len(bs_posters)):
-                posterblock = bs_posters[ii].find("div",{"id":self.posterpt})
-                tts = posterblock.find_all("h4")
-                aus = posterblock.find_all("div",{"class":"note-authors"})
+            def openreview_credentials():
+                """Read credentials once; keep them only in this Python process."""
+                if not hasattr(parseUrl, '_openreview_credentials'):
+                    username = os.environ.get('OPENREVIEW_USERNAME')
+                    password = os.environ.get('OPENREVIEW_PASSWORD')
 
-                numposter += len(tts)
-                for jj in range(0,len(tts)):
-                    title_list.append(tts[jj].get_text().strip())
-                    author_list.append(aus[jj].get_text().strip().split(', '))
+                    if not username:
+                        username = input(
+                            'OpenReview のメールアドレス: '
+                        ).strip()
+                    if not password:
+                        password = getpass('OpenReview のパスワード: ')
 
-        
-        normal = True
-        return normal, author_list, title_list, numoral, numsl, numposter
+                    if not username or not password:
+                        raise ValueError(
+                            'OpenReview のメールアドレスとパスワードが必要です'
+                        )
+
+                    parseUrl._openreview_credentials = (username, password)
+
+                return parseUrl._openreview_credentials
+
+            def new_openreview_client():
+                """Log in and obtain a new API token."""
+                username, password = openreview_credentials()
+
+                return openreview.api.OpenReviewClient(
+                    baseurl='https://api2.openreview.net',
+                    username=username,
+                    password=password,
+                    # OpenReview 側で許容される最大値は 1 週間。
+                    tokenExpiresIn=7 * 24 * 60 * 60,
+                )
+
+            def token_expired(exc):
+                """True only for authentication-token expiration / 401 errors."""
+                error_text = str(exc)
+                return (
+                    'TokenExpiredError' in error_text or
+                    "'status': 401" in error_text or
+                    '"status": 401' in error_text
+                )
+
+            # 年をまたいで実行しても、同一プロセスでは同じ client を使う。
+            if not hasattr(parseUrl, '_openreview_client'):
+                parseUrl._openreview_client = new_openreview_client()
+
+            client = parseUrl._openreview_client
+
+            # 期限切れなら再ログイン後に一度だけ再試行する。
+            try:
+                notes = client.get_all_notes(invitation=invitation)
+            except Exception as exc:
+                if not token_expired(exc):
+                    raise
+
+                print('OpenReview トークンが期限切れのため再ログインします。')
+                parseUrl._openreview_client = new_openreview_client()
+                client = parseUrl._openreview_client
+                notes = client.get_all_notes(invitation=invitation)
+
+            def field_value(content, field, default=''):
+                item = content.get(field, default)
+                if isinstance(item, dict) and 'value' in item:
+                    return item['value']
+                return item
+
+            def as_list(item):
+                if item is None:
+                    return []
+                return item if isinstance(item, list) else [item]
+
+            def category(content):
+                # ICML 2026 の "regular" は poster として扱う。
+                labels = (
+                    str(field_value(content, 'venue', '')).lower(),
+                    str(field_value(content, 'presentation_type', '')).lower(),
+                )
+
+                for label in labels:
+                    if 'oral' in label:
+                        return 'oral'
+                    if 'spotlight' in label:
+                        return 'spotlight'
+                    if 'poster' in label or 'regular' in label:
+                        return 'poster'
+
+                return None
+
+            for note in notes:
+                content = note.content
+                venue = str(field_value(content, 'venue', '')).strip().lower()
+
+                # Reject および著者取り下げを除外する。
+                if venue == submitted_label:
+                    self.openreview_excluded_count += 1
+                    continue
+
+                if 'retracted by authors' in venue:
+                    self.openreview_excluded_count += 1
+                    continue
+
+                paper_category = category(content)
+                if paper_category is None:
+                    continue
+
+                title = field_value(content, 'title', '')
+                authors = [
+                    str(author)
+                    for author in as_list(field_value(content, 'authors', []))
+                ]
+
+                if not title or not authors:
+                    continue
+
+                title = str(title)
+                title_list.append(title)
+                author_list.append(authors)
+
+                self.openreview_rows.append({
+                    'paper_number': getattr(note, 'number', ''),
+                    'forum': getattr(note, 'forum', getattr(note, 'id', '')),
+                    'title': title,
+                    'authors': authors,
+                    'author_ids': [
+                        str(author_id)
+                        for author_id in as_list(
+                            field_value(content, 'authorids', [])
+                        )
+                    ],
+                    'venue': field_value(content, 'venue', ''),
+                    'presentation_type': field_value(
+                        content, 'presentation_type', ''
+                    ),
+                    'sessions': field_value(content, 'sessions', []),
+                    'presentation_category': paper_category,
+                })
+
+                if paper_category == 'oral':
+                    numoral += 1
+                elif paper_category == 'spotlight':
+                    numsl += 1
+                else:
+                    numposter += 1
+
+            normal = True
+            return normal, author_list, title_list, numoral, numsl, numposter
+
+        except Exception as exc:
+            print('OpenReview API parsing failed:', exc)
+            return normal, author_list, title_list, numoral, numsl, numposter
+    
+    def parseNeurIPS2026(self, url='https://neurips.cc/virtual/2026/loc/sydney/papers.html'):
+        """Merge all three official virtual venues, including all listed tracks.
+
+        Return (normal, authors, titles, numoral, numspotlight, numposter),
+        as parseOpenReview does. On failure return (-1, [], [], 0, 0, 0).
+        Detailed records and provenance are in neurips2026_rows/sources.
+        The decision is authoritative; eventtype is only a fallback. Poster
+        URLs also host spotlight/oral papers. Never deduplicate by uid: the
+        official feed reuses some uids for different papers/tracks.
+        """
+        self.neurips2026_rows = []
+        self.neurips2026_sources = []
+        self.neurips2026_error = None
+        self.neurips2026_counts = {}
+        self.neurips2026_duplicate_count = 0
+        try:
+            parsed = urlparse(url)
+            if (parsed.scheme != 'https' or parsed.netloc != 'neurips.cc' or
+                    not re.fullmatch(r'/virtual/2026/loc/(sydney|atlanta|paris)/papers.html', parsed.path)):
+                raise ValueError('Expected an official NeurIPS 2026 venue papers URL')
+
+            data_urls = []
+            sources = []
+            for location in ('sydney', 'atlanta', 'paris'):
+                page_url = f'https://neurips.cc/virtual/2026/loc/{location}/papers.html'
+                response = requests.get(page_url, timeout=60)
+                response.raise_for_status()
+                match = re.search(r'''start\(\s*["']([^"']*neurips-2026-orals-posters\.json)["']''', response.text)
+                if not match:
+                    raise ValueError('Official paper feed not found: ' + page_url)
+                data_url = requests.compat.urljoin(page_url, match.group(1))
+                if urlparse(data_url).netloc != 'neurips.cc':
+                    raise ValueError('Unexpected paper feed host')
+                sources.append({'location': location, 'page_url': page_url, 'data_url': data_url})
+                if data_url not in data_urls:
+                    data_urls.append(data_url)
+
+            events = []
+            fetched = set()
+            for data_url in data_urls:
+                next_url = data_url
+                while next_url:
+                    if next_url in fetched:
+                        raise ValueError('Repeated feed page: ' + next_url)
+                    if urlparse(next_url).netloc != 'neurips.cc':
+                        raise ValueError('Unexpected pagination host')
+                    fetched.add(next_url)
+                    response = requests.get(next_url, timeout=120)
+                    response.raise_for_status()
+                    data = response.json()
+                    if not isinstance(data, dict) or not isinstance(data.get('results'), list):
+                        raise ValueError('Unexpected paper feed schema')
+                    events.extend(data['results'])
+                    next_url = requests.compat.urljoin(next_url, data['next']) if data.get('next') else None
+
+            # Forum IDs identify papers across poster/oral events and venues.
+            # Without one, require both normalized title and complete authors.
+            rows, by_key = [], {}
+            rank = {'poster': 0, 'spotlight': 1, 'oral': 2}
+            duplicates = 0
+            for event in events:
+                event_type = str(event.get('eventtype') or '').strip().lower()
+                if event_type not in rank:
+                    continue
+                title = str(event.get('name') or '').strip()
+                authors = [str(a.get('fullname') or '').strip()
+                           for a in (event.get('authors') or [])
+                           if isinstance(a, dict) and str(a.get('fullname') or '').strip()]
+                if not title or not authors or not all(authors):
+                    raise ValueError('Paper missing title/authors: ' + str(event.get('id')))
+                decision = str(event.get('decision') or '').strip()
+                label = decision.lower()
+                category = next((c for c in ('oral', 'spotlight', 'poster')
+                                 if re.search(r'\b' + c + r'\b', label)), None)
+                classification_basis = 'decision' if category else 'eventtype'
+                if category is None:
+                    if label and label != 'accept':
+                        raise ValueError('Unknown paper decision: ' + decision)
+                    category = event_type
+                forum = parse_qs(urlparse(str(event.get('paper_url') or event.get('url') or '')).query).get('id', [''])[0]
+                identity = ('forum', forum) if forum else (
+                    'title_authors', ' '.join(title.casefold().split()),
+                    tuple(' '.join(a.casefold().split()) for a in authors))
+                session = {'event_id': event.get('id'), 'name': event.get('session') or '',
+                           'room': event.get('room_name') or '', 'starttime': event.get('starttime'),
+                           'eventtype': event_type, 'decision': decision,
+                           'classification_basis': classification_basis,
+                           'unnamed_author_count': len(event.get('authors') or []) - len(authors)}
+                if identity in by_key:
+                    row = by_key[identity]
+                    duplicates += 1
+                    if rank[category] > rank[row['presentation_category']]:
+                        row['presentation_category'] = category
+                else:
+                    row = {'paper_number': event.get('sourceid', ''), 'forum': forum,
+                           'title': title, 'authors': authors,
+                           'author_ids': [str(a.get('id', '')) for a in event['authors']
+                                          if isinstance(a, dict) and str(a.get('fullname') or '').strip()],
+                           'venue': event.get('sourceurl') or self.conf,
+                           'presentation_category': category, 'sessions': [],
+                           'decisions': [], 'event_ids': [], 'paper_urls': []}
+                    rows.append(row)
+                    by_key[identity] = row
+                if session not in row['sessions']:
+                    row['sessions'].append(session)
+                for key, value in [('decisions', decision), ('event_ids', event.get('id')),
+                                   ('paper_urls', requests.compat.urljoin(url, event.get('virtualsite_url') or ''))]:
+                    if value not in row[key]:
+                        row[key].append(value)
+            if not rows:
+                raise ValueError('No papers found in official feeds')
+            counts = {c: sum(r['presentation_category'] == c for r in rows) for c in rank}
+            for row in rows:
+                row['presentation_type'] = row['presentation_category']
+            self.neurips2026_rows = rows
+            self.neurips2026_sources = sources
+            self.neurips2026_counts = counts
+            self.neurips2026_duplicate_count = duplicates
+            return (True, [r['authors'] for r in rows], [r['title'] for r in rows],
+                    counts['oral'], counts['spotlight'], counts['poster'])
+        except Exception as exc:
+            self.neurips2026_error = str(exc)
+            print('NeurIPS 2026 parsing failed:', exc)
+            return -1, [], [], 0, 0, 0
+
+    def parseECVA(self, url='https://www.ecva.net/papers.php'):
+        """Parse only the ECCV year in self.conf (for example ECCV2024).
+
+        Return (normal, authors_per_paper, titles), like parseCVF.
+        Missing years, failed requests and malformed records return
+        (False, [], []) rather than mixing years or returning partial data.
+        """
+        author, title = [], []
+        year_match = re.fullmatch(r'ECCV\s*(\d{4})', self.conf.strip(),
+                                  flags=re.IGNORECASE)
+        if not year_match:
+            print('Error: ECVA requires an ECCV conference year, e.g. ECCV2024')
+            return False, author, title
+
+        print(url)
+        bs = self.beautifulsoup(url)
+        if bs is None:
+            return False, author, title
+
+        year = year_match.group(1)
+        section = None
+        for button in bs.find_all('button', {'class': 'accordion'}):
+            label = ' '.join(button.get_text(' ', strip=True).split())
+            if re.fullmatch(r'ECCV\s*' + year + r'\s+Papers', label,
+                            flags=re.IGNORECASE):
+                # Use the immediate section only; never fall through to
+                # another year's accordion when the requested one is empty.
+                section = button.find_next_sibling()
+                break
+
+        if section is None or 'accordion-content' not in section.get('class', []):
+            print('Error: ECVA papers section was not found for ECCV' + year)
+            return False, author, title
+
+        for paper in section.find_all('dt', {'class': 'ptitle'}):
+            authors_block = paper.find_next_sibling()
+            ttl = ' '.join(paper.get_text(' ', strip=True).split())
+            if not ttl or authors_block is None or authors_block.name != 'dd':
+                print('Error: malformed ECVA paper record')
+                return False, [], []
+            authors_text = ' '.join(authors_block.get_text(' ', strip=True).split())
+            # ECCV2018 uses "Surname, Given and Surname, Given";
+            # later years use comma-separated full names with optional *.
+            if year == '2018':
+                authors = [re.sub(r'^([^,]+),\s*(.+)$', r'\2 \1', au.strip())
+                           for au in re.split(r'\s+and\s+', authors_text)]
+            else:
+                authors = authors_text.split(',')
+            authors = [au.strip().rstrip('*').strip() for au in authors]
+            # Some ECVA2020 records contain doubled commas.
+            authors = [au for au in authors if au]
+            if not authors:
+                print('Error: ECVA paper has an empty author')
+                return False, [], []
+            author.append(authors)
+            title.append(ttl)
+
+        return bool(title), author, title, 0, 0, 0
+
+    def parseECVAnet(self, url):
+        """Parse accepted ECCV papers from an ECVA virtual-site papers URL.
+
+        The return value is intentionally identical to :meth:`parseOpenReview`:
+        ``(normal, authors_per_paper, titles, numoral, numspotlight, numposter)``.
+        Detailed paper data is retained in ``self.eccvanet_rows`` for callers
+        that need affiliations or the original ECVA identifiers.
+
+        ECVA virtual sites render the page with JavaScript.  The HTML contains
+        the URL of a public ``*-orals-posters.json`` data file, so this method
+        fetches that data file directly instead of depending on a browser.
+        """
+        normal = -1
+        title_list, author_list = [], []
+        numoral = numsl = numposter = 0
+        self.eccvanet_rows = []
+
+        try:
+            response = requests.get(url, timeout=60)
+            response.raise_for_status()
+            match = re.search(
+                r'start\(\s*[\"\']([^\"\']*-orals-posters\.json)[\"\']',
+                response.text,
+                flags=re.IGNORECASE,
+            )
+            if not match:
+                raise RuntimeError(
+                    'ECVA virtual-site data URL (*-orals-posters.json) was not found in the page'
+                )
+
+            data_url = requests.compat.urljoin(url, match.group(1))
+            data_response = requests.get(data_url, timeout=120)
+            data_response.raise_for_status()
+            data = data_response.json()
+            events = data.get('results', [])
+            if not isinstance(events, list):
+                raise RuntimeError('Unexpected ECVA data format: results is not a list')
+
+            events_by_id = {str(event.get('id')): event for event in events}
+
+            for paper in events:
+                # A paper's primary record is a Poster event. Oral and
+                # Spotlight records are related presentation events for it.
+                if str(paper.get('eventtype', '')).strip().lower() != 'poster':
+                    continue
+
+                related_events = [
+                    events_by_id.get(str(event_id), {})
+                    for event_id in (paper.get('related_events_ids') or [])
+                ]
+                related_types = {
+                    str(event.get('eventtype', '')).strip().lower()
+                    for event in related_events
+                }
+                if 'oral' in related_types:
+                    paper_category = 'oral'
+                elif 'spotlight' in related_types:
+                    paper_category = 'spotlight'
+                else:
+                    paper_category = 'poster'
+
+                authors_info = paper.get('authors') or []
+                authors = [
+                    str(author.get('fullname', '')).strip()
+                    for author in authors_info
+                    if isinstance(author, dict) and str(author.get('fullname', '')).strip()
+                ]
+                title = str(paper.get('name', '')).strip()
+                if not title or not authors:
+                    continue
+
+                sessions = [{
+                    'name': paper.get('session', ''),
+                    'starttime': paper.get('starttime', ''),
+                    'room': paper.get('room_name', ''),
+                }]
+                sessions.extend({
+                    'name': event.get('session', ''),
+                    'starttime': event.get('starttime', ''),
+                    'room': event.get('room_name', ''),
+                } for event in related_events if event)
+
+                title_list.append(title)
+                author_list.append(authors)
+                self.eccvanet_rows.append({
+                    'paper_number': paper.get('id', ''),
+                    'forum': paper.get('uid', paper.get('id', '')),
+                    'title': title,
+                    'authors': authors,
+                    'author_ids': [
+                        str(author.get('id', '')) for author in authors_info
+                        if isinstance(author, dict)
+                    ],
+                    'affiliations': [
+                        str(author.get('institution', '')).strip() for author in authors_info
+                        if isinstance(author, dict)
+                    ],
+                    'venue': self.conf,
+                    'presentation_type': ', '.join(sorted(related_types)) or 'poster',
+                    'sessions': sessions,
+                    'presentation_category': paper_category,
+                    'paper_url': requests.compat.urljoin(url, paper.get('virtualsite_url', '')),
+                    'paper_pdf_url': paper.get('paper_pdf_url', ''),
+                })
+                if paper_category == 'oral':
+                    numoral += 1
+                elif paper_category == 'spotlight':
+                    numsl += 1
+                else:
+                    numposter += 1
+
+            normal = True
+            return normal, author_list, title_list, numoral, numsl, numposter
+
+        except Exception as exc:
+            print('ECVA virtual-site parsing failed:', exc)
+            return normal, author_list, title_list, numoral, numsl, numposter
     
     def Gscholar(self,maxpage):
         normal = False
         name, link, aff, citation = [], [], [], []
         ourl = self.site
-        capabilities = self.egcap()
+        option = Options()
+        #option.add_argument("--headless") # headless mode
+        option.add_argument('"--user-data-dir=/Users/yoshihisa.ijiri/Library/Application Support/Microsoft Edge/"')
+        option.add_argument('"--profile-directory=Profile 1"')
+        service = Service('./msedgedriver')
 
         bRet = False
         for ii in range(0,maxpage):
@@ -477,7 +939,7 @@ class parseUrl:
                 if ii == 0:
                     url = ourl 
                 if bRet or ii == 0:
-                    driver = webdriver.Edge(executable_path='./msedgedriver', capabilities=capabilities) # locate appropriate webdriver in the executable-file directory
+                    driver = webdriver.Edge(service=service, options=option) # locate appropriate webdriver in the executable-file directory
                     driver.get(url)
                     time.sleep(self.sltime)
                     bs = BeautifulSoup(driver.page_source.encode('utf-8'), 'html.parser')
