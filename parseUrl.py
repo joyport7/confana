@@ -53,7 +53,8 @@ class parseUrl:
             '2022': {'oralheld': True, 'slheld': False, 'posterheld': False, 'oralpt': 'accepted-papers', 'posterpt': '', 'slpt': ''},
             '2023': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'},
             '2024': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'},
-            '2025': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'}
+            '2025': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'},
+            '2026': {'oralheld': True, 'slheld': True, 'posterheld': True, 'oralpt': 'accept-oral', 'posterpt': 'accept-poster', 'slpt': 'accept-spotlight'}
         }
         yr = re.search(r'\d{4}',self.conf).group()
         if yr in options:
@@ -419,8 +420,111 @@ class parseUrl:
         normal = True
         return normal, author, title
 
+    def parsePMLR(self, url, classifications=None):
+        """Parse PMLR papers, retaining unverified presentation types as unknown.
+
+        The six-tuple return is backward compatible; unknown papers are included
+        in titles/authors but counted separately in pmlr_unknown_count.
+        Optional classifications maps exact PMLR paper URLs to dictionaries
+        containing category (oral/poster) and source_url (verification evidence).
+        Oral wins when the same paper occurs in both Oral and Poster sections.
+        """
+        self.pmlr_rows = []
+        self.pmlr_error = None
+        self.pmlr_duplicate_count = 0
+        self.pmlr_unknown_count = 0
+        self.pmlr_source_record_count = 0
+        try:
+            parsed_url = urlparse(url)
+            if (parsed_url.scheme != 'https' or
+                    parsed_url.netloc != 'proceedings.mlr.press' or
+                    not re.fullmatch(r'/v\d+/?', parsed_url.path)):
+                raise ValueError('Expected https://proceedings.mlr.press/v<volume>/')
+            response = requests.get(url, timeout=60)
+            response.raise_for_status()
+            soup = BeautifulSoup(response.content, 'html.parser')
+            header = soup.find('h2')
+            header_text = header.get_text(' ', strip=True) if header else ''
+            year = re.search(r'\d{4}', self.conf)
+            if self.conf.lower().startswith('corl'):
+                if (not year or int(year.group()) < 2017 or
+                        'Conference on Robot Learning' not in header_text or
+                        not re.search(r'\b' + year.group() + r'\b', header_text)):
+                    raise ValueError('PMLR volume does not match the requested CoRL year (2017+)')
+            rows_by_url = {}
+            duplicates = 0
+            papers = soup.select('div.paper')
+            if not papers:
+                raise ValueError('No PMLR paper records found')
+            for paper in papers:
+                section = paper.find_previous('h3')
+                section_label = section.get_text(' ', strip=True) if section else ''
+                category = section_label.casefold()
+                if category not in ('oral', 'poster'):
+                    category = 'unknown'
+                title_node = paper.select_one('.title')
+                author_node = paper.select_one('.authors')
+                title = ' '.join(title_node.get_text(' ', strip=True).split()) if title_node else ''
+                authors = [a.strip() for a in author_node.get_text(' ', strip=True).split(',')] if author_node else []
+                links = {a.get_text(' ', strip=True).casefold(): requests.compat.urljoin(url, a['href'])
+                         for a in paper.select('p.links a[href]')}
+                paper_url = links.get('abs', '')
+                pdf_url = links.get('download pdf', '')
+                if not title or not authors or not all(authors) or not paper_url or not pdf_url:
+                    raise ValueError('Incomplete PMLR paper record: ' + title)
+                if paper_url in rows_by_url:
+                    row = rows_by_url[paper_url]
+                    if title != row['title'] or authors != row['authors']:
+                        raise ValueError('Conflicting duplicate PMLR record: ' + paper_url)
+                    duplicates += 1
+                    if {'unknown': 0, 'poster': 1, 'oral': 2}[category] > {'unknown': 0, 'poster': 1, 'oral': 2}[row['presentation_category']]:
+                        row['presentation_category'] = category
+                        row['presentation_type'] = category
+                        row['classification_source'] = url
+                    if section_label and section_label not in row['sessions']:
+                        row['sessions'].append(section_label)
+                    continue
+                openreview_url = links.get('openreview', '')
+                forum = parse_qs(urlparse(openreview_url).query).get('id', [''])[0]
+                rows_by_url[paper_url] = {
+                    'paper_number': parsed_url.path.strip('/') + '/' + paper_url.rsplit('/', 1)[-1].removesuffix('.html'),
+                    'forum': forum, 'title': title, 'authors': authors,
+                    'author_ids': [], 'affiliations': [''] * len(authors),
+                    'venue': self.conf, 'presentation_type': category,
+                    'presentation_category': category, 'sessions': [section_label] if section_label else [],
+                    'classification_source': url if category != 'unknown' else '',
+                    'paper_url': paper_url, 'paper_pdf_url': pdf_url,
+                    'openreview_url': openreview_url, 'source_url': url,
+                }
+            rows = list(rows_by_url.values())
+            classifications = classifications or {}
+            unmatched = set(classifications) - rows_by_url.keys()
+            if unmatched:
+                raise ValueError('Classification URLs not found in this volume: ' + str(sorted(unmatched)))
+            for paper_url, evidence in classifications.items():
+                category = evidence.get('category')
+                source = str(evidence.get('source_url', '')).strip()
+                if category not in ('oral', 'poster') or urlparse(source).scheme not in ('https', 'http') or not urlparse(source).netloc:
+                    raise ValueError('Classification requires oral/poster and a source URL: ' + paper_url)
+                row = rows_by_url[paper_url]
+                if row['presentation_category'] not in ('unknown', category):
+                    raise ValueError('Classification conflicts with PMLR: ' + paper_url)
+                row['presentation_category'] = row['presentation_type'] = category
+                row['classification_source'] = source
+            numoral = sum(row['presentation_category'] == 'oral' for row in rows)
+            numposter = sum(row['presentation_category'] == 'poster' for row in rows)
+            self.pmlr_unknown_count = sum(row['presentation_category'] == 'unknown' for row in rows)
+            self.pmlr_rows = rows
+            self.pmlr_duplicate_count = duplicates
+            self.pmlr_source_record_count = len(papers)
+            return True, [r['authors'] for r in rows], [r['title'] for r in rows], numoral, 0, numposter
+        except Exception as exc:
+            self.pmlr_error = str(exc)
+            print('PMLR parsing failed:', exc)
+            return -1, [], [], 0, 0, 0
+
     def parseOpenReview(self, url):
-        """Parse public OpenReview submissions via API v2.
+        """Parse public OpenReview submissions via API v1 or v2.
 
         Return:
             (normal, authors_per_paper, titles, numoral, numspotlight, numposter)
@@ -441,7 +545,18 @@ class parseUrl:
                     'OpenReview group URL must include ?id=<venue ID>'
                 )
 
-            invitation = venue_id + '/-/Submission'
+            legacy_neurips = venue_id in {
+                'NeurIPS.cc/2021/Conference', 'NeurIPS.cc/2022/Conference',
+            }
+            if legacy_neurips:
+                note_query = {
+                    'invitation': venue_id + '/-/Blind_Submission',
+                    'details': 'directReplies,original',
+                }
+                client_attr = '_openreview_v1_client'
+            else:
+                note_query = {'invitation': venue_id + '/-/Submission'}
+                client_attr = '_openreview_client'
             year_match = re.search(r'\d{4}', venue_id)
             conference_name = re.sub(r'\d{4}$', '', self.conf).strip().lower()
             submitted_label = (
@@ -482,6 +597,13 @@ class parseUrl:
             def new_openreview_client():
                 """Log in and obtain a new API token."""
                 username, password = openreview_credentials()
+                if legacy_neurips:
+                    return openreview.Client(
+                        baseurl='https://api.openreview.net',
+                        username=username,
+                        password=password,
+                        tokenExpiresIn=7 * 24 * 60 * 60,
+                    )
 
                 return openreview.api.OpenReviewClient(
                     baseurl='https://api2.openreview.net',
@@ -501,22 +623,22 @@ class parseUrl:
                 )
 
             # 年をまたいで実行しても、同一プロセスでは同じ client を使う。
-            if not hasattr(parseUrl, '_openreview_client'):
-                parseUrl._openreview_client = new_openreview_client()
+            if not hasattr(parseUrl, client_attr):
+                setattr(parseUrl, client_attr, new_openreview_client())
 
-            client = parseUrl._openreview_client
+            client = getattr(parseUrl, client_attr)
 
             # 期限切れなら再ログイン後に一度だけ再試行する。
             try:
-                notes = client.get_all_notes(invitation=invitation)
+                notes = client.get_all_notes(**note_query)
             except Exception as exc:
                 if not token_expired(exc):
                     raise
 
                 print('OpenReview トークンが期限切れのため再ログインします。')
-                parseUrl._openreview_client = new_openreview_client()
-                client = parseUrl._openreview_client
-                notes = client.get_all_notes(invitation=invitation)
+                client = new_openreview_client()
+                setattr(parseUrl, client_attr, client)
+                notes = client.get_all_notes(**note_query)
 
             def field_value(content, field, default=''):
                 item = content.get(field, default)
@@ -529,14 +651,9 @@ class parseUrl:
                     return []
                 return item if isinstance(item, list) else [item]
 
-            def category(content):
-                # ICML 2026 の "regular" は poster として扱う。
-                labels = (
-                    str(field_value(content, 'venue', '')).lower(),
-                    str(field_value(content, 'presentation_type', '')).lower(),
-                )
-
+            def category(*labels):
                 for label in labels:
+                    label = str(label).lower()
                     if 'oral' in label:
                         return 'oral'
                     if 'spotlight' in label:
@@ -546,27 +663,53 @@ class parseUrl:
 
                 return None
 
+            def legacy_decision(note):
+                details = note.details or {}
+                for reply in details.get('directReplies', []):
+                    invitation_name = reply.get('invitation', '').rsplit('/', 1)[-1]
+                    if invitation_name.endswith('Decision'):
+                        decision = field_value(reply.get('content', {}), 'decision')
+                        if decision:
+                            return str(decision).strip().lower()
+                return ''
+
             for note in notes:
                 content = note.content
                 venue = str(field_value(content, 'venue', '')).strip().lower()
+                decision = legacy_decision(note) if legacy_neurips else ''
 
                 # Reject および著者取り下げを除外する。
-                if venue == submitted_label:
+                accepted = bool(re.match(r'^accept\b', decision))
+                if ('retracted by authors' in venue or
+                        (decision and not accepted) or
+                        (venue == submitted_label and not accepted)):
                     self.openreview_excluded_count += 1
                     continue
 
-                if 'retracted by authors' in venue:
-                    self.openreview_excluded_count += 1
-                    continue
-
-                paper_category = category(content)
+                # ICML 2026 の "regular" は poster として扱う。
+                paper_category = category(
+                    decision, venue, field_value(content, 'presentation_type'),
+                )
+                if legacy_neurips and paper_category is None:
+                    venue_label = f'neurips {year_match.group()}'
+                    if accepted or venue == venue_label:
+                        # 発表区分のない採択を既存の集計形式に収める。
+                        paper_category = 'poster'
                 if paper_category is None:
                     continue
 
                 title = field_value(content, 'title', '')
+                author_content = content
+                if legacy_neurips:
+                    blind_authors = as_list(field_value(content, 'authors', []))
+                    if not blind_authors or all(
+                        str(author).strip().lower() == 'anonymous' for author in blind_authors
+                    ):
+                        original = (note.details or {}).get('original') or {}
+                        author_content = original.get('content', {})
                 authors = [
                     str(author)
-                    for author in as_list(field_value(content, 'authors', []))
+                    for author in as_list(field_value(author_content, 'authors', []))
                 ]
 
                 if not title or not authors:
@@ -584,7 +727,7 @@ class parseUrl:
                     'author_ids': [
                         str(author_id)
                         for author_id in as_list(
-                            field_value(content, 'authorids', [])
+                            field_value(author_content, 'authorids', [])
                         )
                     ],
                     'venue': field_value(content, 'venue', ''),
@@ -624,6 +767,7 @@ class parseUrl:
         self.neurips2026_error = None
         self.neurips2026_counts = {}
         self.neurips2026_duplicate_count = 0
+        self.neurips2026_completeness = {}
         try:
             parsed = urlparse(url)
             if (parsed.scheme != 'https' or parsed.netloc != 'neurips.cc' or
@@ -632,6 +776,7 @@ class parseUrl:
 
             data_urls = []
             sources = []
+            listed_ids = set()
             for location in ('sydney', 'atlanta', 'paris'):
                 page_url = f'https://neurips.cc/virtual/2026/loc/{location}/papers.html'
                 response = requests.get(page_url, timeout=60)
@@ -639,6 +784,16 @@ class parseUrl:
                 match = re.search(r'''start\(\s*["']([^"']*neurips-2026-orals-posters\.json)["']''', response.text)
                 if not match:
                     raise ValueError('Official paper feed not found: ' + page_url)
+                soup = BeautifulSoup(response.text, 'html.parser')
+                venue_ids = set()
+                for anchor in soup.select('noscript a[href]'):
+                    path = urlparse(requests.compat.urljoin(page_url, anchor['href'])).path
+                    paper_match = re.fullmatch(r'/virtual/2026/(?:poster|oral|spotlight)/(\d+)', path)
+                    if paper_match:
+                        venue_ids.add(paper_match.group(1))
+                if not venue_ids:
+                    raise ValueError('Cannot verify paper-list coverage: ' + page_url)
+                listed_ids.update(venue_ids)
                 data_url = requests.compat.urljoin(page_url, match.group(1))
                 if urlparse(data_url).netloc != 'neurips.cc':
                     raise ValueError('Unexpected paper feed host')
@@ -663,6 +818,26 @@ class parseUrl:
                         raise ValueError('Unexpected paper feed schema')
                     events.extend(data['results'])
                     next_url = requests.compat.urljoin(next_url, data['next']) if data.get('next') else None
+
+            # A successful JSON response/count is not evidence of coverage:
+            # the published feed can repeat IDs while omitting listed papers.
+            feed_ids = {str(e.get('id')) for e in events
+                        if str(e.get('eventtype') or '').strip().lower()
+                        in ('poster', 'oral', 'spotlight')}
+            missing_ids = sorted(listed_ids - feed_ids)
+            self.neurips2026_sources = sources
+            self.neurips2026_completeness = {
+                'listed_event_count': len(listed_ids),
+                'feed_record_count': len(events),
+                'feed_unique_event_count': len(feed_ids),
+                'missing_event_ids': missing_ids,
+                'complete': not missing_ids,
+            }
+            if missing_ids:
+                raise ValueError(
+                    f'Incomplete official feed: {len(missing_ids)} of '
+                    f'{len(listed_ids)} listed paper event IDs are missing; '
+                    'refusing to report partial acceptance totals')
 
             # Forum IDs identify papers across poster/oral events and venues.
             # Without one, require both normalized title and complete authors.
