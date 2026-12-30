@@ -28,7 +28,7 @@ warit[\s$]|yutao|yuho|yuni|yunbo|yuan|youn|yanu|yunke|yau|yi|zamani|zeit|zade|za
             'Bao|Baiyun|Babak|Bee|Beibei|Benaim|Benjamin|Bibit|Bin|Binbin|Bodo|Bojan|Boyu|Botao|Burak|Bukun|Burin|'
             'Chaehun|Chajin|Chanjin|Chau|Chiara|Chin|'
             'Da|Dabin|Danni|Darin|Darina|Dakai|Dami[ae]n|Dann*a|Dario|Debora|Depanshu|Deria|Derya|Dohwan|Dominik|Donatien|Dongoh|Doreen|Doron|'
-            'Ebuka|Edo|Ehimare|Erik|Ehsan|Enze|Eshaan|Eugene|Ewa|Eze|Gao|Gene|Guanyu|Gyumin|Gaokuan|Gunawan|Guiyue|Guiyao|'
+            'Ebuka|Edo|Ehimare|Ekin|Erik|Ehsan|Enze|Eshaan|Eugene|Ewa|Eze|Gao|Gene|Guanyu|Gyumin|Gaokuan|Gunawan|Guiyue|Guiyao|'
             'Ha|Haechan|Haian|Hakan|Han|Hanat|Hanbin|Hani|Hanan|Hanna|Hannah|Hasan|Haun|He|Heiko|Henri|Hemant|Hiba|Himanshu|Ho|Hogun|Hooman|Houman|Hugo|'
             'Ian|Idoia|Inaki|Inkyu|Imin|Irene|Itai|Isha|'
             'Jake|Jamie|Jan|Jana|Jane|Janne|Jaron|Jason|Jaya|Jikai|Jina|Jinbiao|Jinhe|Jimin|Jihun|Jirak|Jiwan|Jose|Johan|John|Joao|Joko|Joni|Ju|Juan|Junnan|Junni|Juho|Juhee|Junho|Junhyuk|Jushi|'
@@ -38,26 +38,26 @@ warit[\s$]|yutao|yuho|yuni|yunbo|yuan|youn|yanu|yunke|yau|yi|zamani|zeit|zade|za
             'Okan|Onat|Oren|Ori|Oladayo|Osama|Ou|Oya|'
             'Pere|Pouya|Pu|'
             'Raimundo|Ramana|Rami|Ranjan|Rauno|Remo|Renshuai|Reuben|Reza|Rezaei|Rishi|Ruben|Rohit|Roi|Rosa|Ruwan|Ruhi|Rui[hn]an|Ryan|'
-            'Sachin|Sage|Sagie|Saket|Sanda|Sania|Saikat|Sandaru|Saman|Samit*|Samitha|Samira|Sarah|Sayan|Sean|Seba|Sek|Semion|Sen|Sha|Shagan|Shaurya|Shasha|Shayak|Shayan|Shai|Shi|Shichao|Shikun|Shirine|Shishira|Shujon|Soomin|Soumita|Su|Sun|Suman|Sumin|Suranjana|Suren|Sunita|Suruchi|'
+            'Sachin|Sage|Sagie|Saket|Sanda|Sania|Saikat|Sandaru|Saman|Samit*|Samitha|Samira|Sanjit|Sarah|Setareh|Sayan|Sean|Seba|Sek|Semion|Sen|Sha|Shagan|Shaurya|Shasha|Shayak|Shayan|Shai|Shi|Shichao|Shikun|Shirine|Shishira|Shujon|Soomin|Soumita|Su|Sun|Suman|Sumin|Suranjana|Suren|Sunita|Suruchi|Suzanne|'
             'Taha|Taman|Tan|Tanaya|Tanja|Tapani|Teresa|TarashaTeodora|'
             'Udana|Umit|Wa[hi]|'
-            'Yan|Yake|Yani|Yanrui|Yahya|Yangyu|Yao|Yaochu|Yasaman|Yohan|Yujin|Yubo|Youmin|Yuanbiao|Yue|Yuhan|Yumin|Yun|Yunji|Yunmo|Yuru|Yurun|Yunhao|'
+            'Yan|Yake|Yani|Yanrui|Yahya|Yangyu|Yao|Yaochu|Yasaman|Yohan|Yujin|Yubo|Youmin|Yuanbiao|Yue|Yuhan|Yumin|Yun|Yunji|Yunmo|Yuru|Yurun|Yunhao|Yunho|'
             'Zakaria|Zarena|Zarana|Zeki|Zeno|Z[eu]rui|Zeyu|Zeze)'
         )
         # Family-name exclusions.
         self.snjpfpat = (
-            '(Aakanksha|Achan|Acharya|Adai|Arora|Ahsan|Ahuja|Aksak|Akshara|Amani|Amini|Aminzadeh|Amit|Amin|Aneke|Anson|Antebi|Aran|Ari|Ariyanto|Aryan|Atito|Ayanian|'
-            'Ba|Baiyun|Baka|Bano|Badea|Basaran|Basu|Bianchini|Bien|Biegun|Bilen|Bahadori|Bandara|Bashari|Bauza|Bedayat|Ben|Bennett|Benton|Benjamin|Benson|Bennouna|Bera|Bian|Bianchi|Bin|Birant|Biton|Bok|Boneh|Bouma|Boumaza|Bouman|Bui|'
+            '(Aakanksha|Achan|Adeniji|Acharya|Adai|Arora|Ahsan|Ahuja|Aksak|Akshara|Amani|Amini|Aminzadeh|Amit|Amin|Aneke|Anson|Antebi|Aran|Ari|Ariyanto|Aryan|Atito|Ayanian|'
+            'Ba|Baiyun|Baka|Bano|Badea|Basaran|Basu|Bianchini|Bien|Biegun|Bilen|Bahadori|Bandara|Bashari|Bauza|Bedayat|Behnia|Ben|Bennett|Benton|Benjamin|Benson|Bennouna|Bera|Bian|Bianchi|Bin|Birant|Biton|Bok|Boneh|Bouma|Boumaza|Bouman|Bui|'
             'Chisari|Cha|Chai|Cho[ou]|Ch[iu]|Chiu|Chikina|Chien|Chinbat|'
-            'Dagan|Dao|Desai|Dami[ae]n|Damak|Damaine|Damani|DeGenaro|Dewan|Do|Dorent|Doshi|Eak|Egiazarian|Emara|Emonet|Erat|Esen|Gani|Gaokuan|Gat|Gia|Gini|Gianchandani|Gu|Gubina|Guha|Guhan|Guedon|'
+            'Dagan|Dabiri|Dao|Desai|Dami[ae]n|Damak|Damaine|Damani|DeGenaro|Dewan|Do|Dorent|Doshi|Eak|Egiazarian|Emara|Emonet|Erat|Esen|Gani|Gaokuan|Gat|Gia|Gini|Gianchandani|Gu|Gubina|Guha|Guhan|Guedon|'
             'Ha|Hanan|Hainout|Hariyono|Hakimi|Hait|Hanna|Hansen|Heidari|Himayat|Huh|Hui|Huo|Ho|I[en]|Imani|Inan|Inie|Inza|'
             'Jagadeesan|Jahani|Jain|Jaipuria|Jamnik|Janda|Jansen|Jayasuriya|Juge|Joe|John|Johnson|Joo|Joshi|Ju|Junge|Juan|'
             'Kaimin|Kao|Kahn|Kahnsari|Karimi|Kate|Kazan|Kazemi|Kee|Keen|Kejun|Keshishian|Khurana|Ki|Kiani|Kijak|Kim|Kiruga|Kishore|Koren|Koo|Kunze|Kumar|Kujawa|Kumari|Kumawat|Koishigarina|Laina|Lao|'
             'Ma|Madan|Maiya|Maman|Matei|Mania|Mangoubi|Maniat|Manko|Mannone|Manzanera|Masera|Mason|Mansoori|Masoomi|Maurya|Mayo|Mazaheri|Menna|Mi|Min|Minu|Mingyu|Miolane|Miranda|Memari|Me[no]|Mohan|Mou|Mok|Moniri|Monti|Monteiro|Montazerin|Moore|Mozeika|Munaro|Munjiza|'
             'Na|Nabizadeh|Narayan|Narayanan|Neeman|Nayak|Nabi|Naik|Narain|Natarajan|Naowarat|Nauta|Nezakati|Nichani|Niu|Nizan|Neumann|Ngo|Noh|Nona|Noronha|Nowara|'
             'Ochoa|Okoyomon|Oh|Ohana|Omena|Osea|Oza|Pai|Pajarinen|Pan|Parekh|Pateraki|Pei|Pepik|Podee|Popa|Poranne|Pore|Poria|Potapenko|Potechin|Pu|Puri|'
-            'R[au]|Rai|Raina|Raja|Rajan|Rajawat|Rakhsha|Ramamohanarao|Ramyaa|Ran|Rana|Rane|Rau|Raket|Rakshit|Rattani|Razazadeh|Razaei|Razani|Reu|Rezaei|Rohani|Rehn|Rege|Reinke|Ren|Riba|Ridao|Roh|Rouhani|Rozen|Ruta|Rub[ie]n|Ryu|'
-            'Sabo|Sah|Sahai|Sahin|Saria|Sai|Saikin|Saona|Saporito|Saenko|Saha|Sain|Saini|Saman[oi]|Samangouei|Samanta|Samara.+?|Saket|Sani|Saran|Sarawagi|Shaban|Shabanian|Shah|Shakeri|Shayani|Shi|Shin|Shinde|Shinn|Shou|Shoaran|Soeteman|Son|Sohn|Somani|Souza|Suh|Sukan|Sundararaman|Suri|Surina|Susan|Suin|'
+            'R[au]|Rai|Raina|Raja|Rajan|Rajawat|Rakhsha|Ramamohanarao|Ramyaa|Ran|Rana|Rane|Rau|Raket|Rakshit|Rattani|Razazadeh|Razaei|Razani|Reu|Rezaei|Rohani|Romiti|Rehn|Rege|Reinke|Ren|Riba|Ridao|Roh|Rouhani|Rozen|Ruta|Rub[ie]n|Ryu|'
+            'Sabo|Sah|Sahai|Sahin|Saria|Sai|Saikin|Saona|Saporito|Saenko|Saha|Sain|Saini|Saman[oi]|Samangouei|Samanta|Samara.+?|Saket|Sani|Saran|Sarawagi|Sareen|Seshia|Shaban|Shabanian|Shah|Shakeri|Shayani|Shi|Shin|Shinde|Shinn|Shou|Shoaran|Soeteman|Son|Sohn|Somani|Souza|Suh|Sukan|Sundararaman|Suri|Surina|Susan|Suin|'
             'Tandon|Tasan|Tenison|Tie|Tiwari|Tonekaboni|Tonekabori|Tsui|'
             'Uban|Udayangani|Ure|Wanchoo|Watson|Yaesoubi|Yogatama|Yoran|Yu[eh]|Yu[ae]n|'
             'Zada|Zabih|Zadeh|Zaharia|Zanon|Zontak|Zou|Zorin|Zuena|'
@@ -68,7 +68,9 @@ warit[\s$]|yutao|yuho|yuni|yunbo|yuan|youn|yanu|yunke|yau|yi|zamani|zeit|zade|za
 Ana Maria Tome|Shu Tao|Jinrui Gou|Taiyu Ban|Miru Jun|Yu Jin|Jun Nie|Jun Ai|An Mai|Hai Jin|Ho Tin Ko|Yohan Jo|TAN Kun|Rinyoichi Takezoe|OU Dan|Tao Dan|Dan Ben Ami|Rui Nie|\AMao Kaimin\Z|\AHaun Jo\Z"
         self.snjpname += (
             r"|\A(?:Sana Damani|Dan DeGenaro|Junnan Nie|Mario Zanon|Jinbiao Nie|"
-            r"Kimia Shaban|Yurun Jin|Zakaria Baba|Kai Biegun|Amani Kiruga|Naomi Sagan|Jun Seo)\Z"
+            r"Kimia Shaban|Yurun Jin|Zakaria Baba|Kai Biegun|Amani Kiruga|Naomi Sagan|Jun Seo|"
+            r"Ademi Adeniji|Ekin Karasan|Jin Yao Chin|Kusha Sareen|Sara Romiti|"
+            r"Suzanne Nie|Tina Behnia|Yu Nie|Yunho Jin)\Z"
         )
         self.snjppat="^"+self.snjpgpat+r"\s|\s"+self.snjpfpat+"$|"+self.snjpname 
         self.dlm=r",\s"
